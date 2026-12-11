@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { useSearchParams } from "react-router-dom";
 import { ethers } from "ethers";
 import { Search, ExternalLink, AlertCircle, ShieldCheck, FlaskConical } from "lucide-react";
@@ -55,26 +55,46 @@ export default function WalletExplorer() {
   const [loading,  setLoading]  = useState(false);
   const [error,    setError]    = useState("");
   const [selected, setSelected] = useState(null);
+  // Only the latest lookup may write its result (sample buttons can be
+  // clicked while an earlier request is still in flight).
+  const latest = useRef(0);
 
   const lookup = useCallback(async (raw) => {
     const addr = (raw ?? "").trim();
-    setError(""); setSignals(null);
+    const id = ++latest.current;
+    setError(""); setSignals(null); setLoading(false);
     // Accept any 40-hex address regardless of checksum casing (the sample
     // wallets are not checksummed), then normalise it for the RPC call.
-    if (!ethers.isAddress(addr.toLowerCase())) { setError("Enter a valid Mantle / Ethereum address (0x…)."); return; }
+    if (!ethers.isAddress(addr.toLowerCase())) {
+      setAddress("");
+      setParams({}, { replace: true }); // a reload must not bring back the previous wallet
+      setError("Enter a valid Mantle / Ethereum address (0x…).");
+      return;
+    }
     setInput(addr);
     setAddress(addr);
     setParams({ address: addr }, { replace: true });
     setLoading(true);
-    try   { setSignals(await fetchSignalsByWallet(ethers.getAddress(addr.toLowerCase()))); }
-    catch (err) { setError(err?.message ?? "RPC error — check connection."); }
-    finally { setLoading(false); }
+    try {
+      const rows = await fetchSignalsByWallet(ethers.getAddress(addr.toLowerCase()));
+      if (id === latest.current) setSignals(rows);
+    } catch (err) {
+      if (id === latest.current) setError(err?.message ?? "RPC error — check connection.");
+    } finally {
+      if (id === latest.current) setLoading(false);
+    }
   }, [setParams]);
 
-  // A link to /wallet?address=0x… runs the lookup straight away.
+  // A link to /wallet?address=0x… runs the lookup straight away; a link to
+  // plain /wallet (e.g. the nav item while a result is open) starts fresh.
   const fromUrl = params.get("address");
   useEffect(() => {
-    if (fromUrl && fromUrl.toLowerCase() !== address.toLowerCase()) lookup(fromUrl);
+    if (fromUrl) {
+      if (fromUrl.toLowerCase() !== address.toLowerCase()) lookup(fromUrl);
+    } else if (address) {
+      latest.current++;
+      setAddress(""); setInput(""); setSignals(null); setError(""); setLoading(false); setSelected(null);
+    }
   }, [fromUrl]); // eslint-disable-line react-hooks/exhaustive-deps
 
   const smartCount = signals?.filter((s) => s.type === "SMART_MONEY_IN").length ?? 0;

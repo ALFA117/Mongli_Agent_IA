@@ -9,6 +9,11 @@ import { useEffect, useRef } from "react";
  * Purely decorative: fixed behind the content, no pointer events, paused when
  * the tab is hidden or the canvas is offscreen, and a single still frame when
  * the user prefers reduced motion.
+ *
+ * Text-aware: free-standing text (page titles, subtitles, section labels, the
+ * demo banner, the footer) gets a soft "quiet zone" where the network is
+ * mostly erased, so it stays bright in empty areas and faint behind words.
+ * Text inside glass cards already sits on an 82% opaque panel.
  */
 
 const NODE_RGB = "0,255,136";
@@ -17,6 +22,17 @@ const SIGNALS = [
   { rgb: "56,189,248", weight: 0.33 }, // Whale Move
   { rgb: "251,191,36", weight: 0.17 }, // Anomaly
 ];
+
+// Free-standing text that sits straight on the background.
+const TEXT_SELECTOR = [
+  "main h1", "main h2", "main h3", "main p", "main label", "main [role='alert']",
+  "footer span", "[role='status'] p",
+].join(",");
+// Text inside these already has its own opaque backdrop.
+const BACKED_SELECTOR = ".glass-card, .glass-panel, [role='dialog']";
+// Feathered erase around each text box: [padding px, erase alpha]. Inside the
+// box about 10% of the network is left (0.65 * 0.65 * 0.25).
+const QUIET_LAYERS = [[22, 0.35], [11, 0.35], [3, 0.75]];
 
 const rand = (a, b) => a + Math.random() * (b - a);
 
@@ -84,6 +100,13 @@ export default function SignalNetwork() {
     let last = 0;
     let running = false;
     let onScreen = true;
+    let textEls = [];
+    let zones = [];
+    let elsDirty = true;
+    let zonesDirty = true;
+    let zonesAt = 0;
+    const root = canvas.parentElement || document.body;
+    const range = document.createRange();
 
     function targetCount() {
       const area = w * h;
@@ -113,7 +136,7 @@ export default function SignalNetwork() {
       linkDist = small ? 108 : 150;
       frameMs = small ? 1000 / 30 : 1000 / 60;
       const count = targetCount();
-      maxPulses = Math.max(4, Math.round(count / 6));
+      maxPulses = Math.max(6, Math.round(count / 4));
       while (nodes.length < count) nodes.push(makeNode(w, h));
       if (nodes.length > count) {
         nodes.length = count;
@@ -163,7 +186,7 @@ export default function SignalNetwork() {
       spawnIn -= dt;
       if (spawnIn <= 0 && pulses.length < maxPulses && nodes.length) {
         spawnPulse((Math.random() * nodes.length) | 0, pickSignal(), 0);
-        spawnIn = rand(0.25, 0.8);
+        spawnIn = rand(0.15, 0.5);
       }
 
       const arrived = [];
@@ -198,7 +221,7 @@ export default function SignalNetwork() {
           if (j <= i) continue;
           const b = nodes[j];
           const d = Math.hypot(a.x - b.x, a.y - b.y);
-          const alpha = (1 - d / linkDist) * 0.17;
+          const alpha = (1 - d / linkDist) * 0.22;
           if (alpha <= 0.004) continue;
           ctx.strokeStyle = `rgba(${NODE_RGB},${alpha.toFixed(3)})`;
           ctx.beginPath();
@@ -211,7 +234,7 @@ export default function SignalNetwork() {
       // Nodes
       for (const n of nodes) {
         const twinkle = still ? 1 : 0.7 + 0.3 * Math.sin(clock * 0.9 + n.phase);
-        ctx.fillStyle = `rgba(${NODE_RGB},${(0.55 * twinkle).toFixed(3)})`;
+        ctx.fillStyle = `rgba(${NODE_RGB},${(0.65 * twinkle).toFixed(3)})`;
         ctx.beginPath();
         ctx.arc(n.x, n.y, n.r, 0, Math.PI * 2);
         ctx.fill();
@@ -221,10 +244,10 @@ export default function SignalNetwork() {
       for (const r of rings) {
         const n = nodes[r.node];
         const k = r.age / 1.6;
-        ctx.strokeStyle = `rgba(${SIGNALS[r.type].rgb},${((1 - k) * 0.55).toFixed(3)})`;
+        ctx.strokeStyle = `rgba(${SIGNALS[r.type].rgb},${((1 - k) * 0.6).toFixed(3)})`;
         ctx.lineWidth = 1.2;
         ctx.beginPath();
-        ctx.arc(n.x, n.y, 3 + k * 28, 0, Math.PI * 2);
+        ctx.arc(n.x, n.y, 3 + k * 32, 0, Math.PI * 2);
         ctx.stroke();
       }
 
@@ -240,7 +263,7 @@ export default function SignalNetwork() {
         const ty = a.y + (b.y - a.y) * tt;
 
         ctx.lineWidth = 1;
-        ctx.strokeStyle = `rgba(${rgb},0.2)`;
+        ctx.strokeStyle = `rgba(${rgb},0.24)`;
         ctx.beginPath();
         ctx.moveTo(a.x, a.y);
         ctx.lineTo(b.x, b.y);
@@ -256,20 +279,70 @@ export default function SignalNetwork() {
         ctx.lineTo(hx, hy);
         ctx.stroke();
 
-        ctx.drawImage(glows[p.type], hx - 11, hy - 11, 22, 22);
+        ctx.drawImage(glows[p.type], hx - 12, hy - 12, 24, 24);
       }
+
+      // One still frame: a few lit nodes, nothing moving.
+      if (still) {
+        const lit = Math.min(4, nodes.length);
+        for (let i = 0; i < lit; i++) {
+          const n = nodes[(i * 7919) % nodes.length];
+          ctx.drawImage(glows[i % SIGNALS.length], n.x - 8, n.y - 8, 16, 16);
+        }
+      }
+
+      quietText();
     }
 
-    // One still frame: the network plus a few lit nodes, nothing moving.
+    // Free-standing text elements, re-collected when the page content changes.
+    function collectText() {
+      textEls = Array.from(root.querySelectorAll(TEXT_SELECTOR))
+        .filter((el) => !el.closest(BACKED_SELECTOR))
+        .slice(0, 40);
+      elsDirty = false;
+    }
+
+    // Viewport boxes of that text (the canvas is fixed, so they line up).
+    function refreshZones() {
+      if (elsDirty) collectText();
+      zones = [];
+      for (const el of textEls) {
+        if (!el.isConnected) { elsDirty = true; continue; }
+        range.selectNodeContents(el);
+        const r = range.getBoundingClientRect();
+        if (!r.width || !r.height || r.bottom < -40 || r.top > h + 40) continue;
+        zones.push(r.left, r.top, r.width, r.height);
+      }
+      zonesDirty = false;
+      zonesAt = clock;
+    }
+
+    function quietText() {
+      if (!zones.length) return;
+      ctx.save();
+      ctx.globalCompositeOperation = "destination-out";
+      ctx.fillStyle = "#000";
+      for (let i = 0; i < zones.length; i += 4) {
+        const x = zones[i];
+        const y = zones[i + 1];
+        const zw = zones[i + 2];
+        const zh = zones[i + 3];
+        for (const [pad, a] of QUIET_LAYERS) {
+          ctx.globalAlpha = a;
+          ctx.beginPath();
+          if (ctx.roundRect) ctx.roundRect(x - pad, y - pad, zw + pad * 2, zh + pad * 2, pad + 4);
+          else ctx.rect(x - pad, y - pad, zw + pad * 2, zh + pad * 2);
+          ctx.fill();
+        }
+      }
+      ctx.restore();
+    }
+
     function drawStill() {
       pulses = [];
       rings = [];
+      refreshZones();
       draw(true);
-      const lit = Math.min(4, nodes.length);
-      for (let i = 0; i < lit; i++) {
-        const n = nodes[(i * 7919) % nodes.length];
-        ctx.drawImage(glows[i % SIGNALS.length], n.x - 8, n.y - 8, 16, 16);
-      }
     }
 
     function tick(now) {
@@ -279,6 +352,9 @@ export default function SignalNetwork() {
       if (elapsed < frameMs - 2) return;
       last = now;
       step(Math.min(elapsed, 100) / 1000);
+      // Text moves when the page scrolls or changes; otherwise a few checks a
+      // second are enough to follow entrance animations.
+      if (zonesDirty || clock - zonesAt > 0.25) refreshZones();
       draw();
     }
 
@@ -308,26 +384,45 @@ export default function SignalNetwork() {
     function onResize() {
       resize();
       if (motionQuery.matches) drawStill();
-      else draw();
+      else { refreshZones(); draw(); }
     }
 
+    // Keep the quiet zones under the text. While animating, the next frame
+    // picks this up; a still frame (reduced motion) is repainted right away.
+    function onContentMove(contentChanged) {
+      zonesDirty = true;
+      if (contentChanged) elsDirty = true;
+      if (motionQuery.matches) drawStill();
+    }
+    const onScroll = () => onContentMove(false);
+    const mo = "MutationObserver" in window
+      ? new MutationObserver(() => onContentMove(true))
+      : null;
+
     resize();
-    if (motionQuery.matches) drawStill(); else draw();
+    if (motionQuery.matches) drawStill(); else { refreshZones(); draw(); }
     canvas.style.opacity = "1";
     sync();
 
     const io = "IntersectionObserver" in window
-      ? new IntersectionObserver(([entry]) => { onScreen = entry.isIntersecting; sync(); })
+      ? new IntersectionObserver((entries) => {
+          onScreen = entries[entries.length - 1].isIntersecting;
+          sync();
+        })
       : null;
     io?.observe(canvas);
+    mo?.observe(root, { childList: true, subtree: true });
     window.addEventListener("resize", onResize);
+    window.addEventListener("scroll", onScroll, { passive: true });
     document.addEventListener("visibilitychange", sync);
     motionQuery.addEventListener?.("change", sync);
 
     return () => {
       stop();
       io?.disconnect();
+      mo?.disconnect();
       window.removeEventListener("resize", onResize);
+      window.removeEventListener("scroll", onScroll);
       document.removeEventListener("visibilitychange", sync);
       motionQuery.removeEventListener?.("change", sync);
     };

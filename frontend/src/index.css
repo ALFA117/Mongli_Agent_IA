@@ -127,7 +127,9 @@
 
 /* ─── Ambient signal network (components/SignalNetwork.jsx) ────────── */
 /* Fixed behind everything inside the isolated layout; never takes clicks.
-   Faded out under the sticky header and ticker so their text stays clean. */
+   Faded out under the sticky header and ticker so their text stays clean.
+   Text further down (titles, labels, the demo banner, the footer) gets soft
+   quiet zones drawn by the component itself. */
 .signal-network {
   position: fixed;
   inset: 0;
