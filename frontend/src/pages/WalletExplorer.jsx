@@ -1,4 +1,5 @@
-import { useState } from "react";
+import { useCallback, useEffect, useState } from "react";
+import { useSearchParams } from "react-router-dom";
 import { ethers } from "ethers";
 import { Search, ExternalLink, AlertCircle, ShieldCheck, FlaskConical } from "lucide-react";
 import SignalTable from "../components/SignalTable";
@@ -47,22 +48,34 @@ function ScoreRing({ score }) {
 }
 
 export default function WalletExplorer() {
-  const [input,    setInput]    = useState("");
+  const [params, setParams] = useSearchParams();
+  const [input,    setInput]    = useState(params.get("address") ?? "");
+  const [address,  setAddress]  = useState("");
   const [signals,  setSignals]  = useState(null);
   const [loading,  setLoading]  = useState(false);
   const [error,    setError]    = useState("");
   const [selected, setSelected] = useState(null);
 
-  async function lookup(e) {
-    e?.preventDefault();
-    const addr = input.trim();
+  const lookup = useCallback(async (raw) => {
+    const addr = (raw ?? "").trim();
     setError(""); setSignals(null);
-    if (!ethers.isAddress(addr)) { setError("Enter a valid Mantle / Ethereum address (0x…)."); return; }
+    // Accept any 40-hex address regardless of checksum casing (the sample
+    // wallets are not checksummed), then normalise it for the RPC call.
+    if (!ethers.isAddress(addr.toLowerCase())) { setError("Enter a valid Mantle / Ethereum address (0x…)."); return; }
+    setInput(addr);
+    setAddress(addr);
+    setParams({ address: addr }, { replace: true });
     setLoading(true);
-    try   { setSignals(await fetchSignalsByWallet(addr)); }
+    try   { setSignals(await fetchSignalsByWallet(ethers.getAddress(addr.toLowerCase()))); }
     catch (err) { setError(err?.message ?? "RPC error — check connection."); }
     finally { setLoading(false); }
-  }
+  }, [setParams]);
+
+  // A link to /wallet?address=0x… runs the lookup straight away.
+  const fromUrl = params.get("address");
+  useEffect(() => {
+    if (fromUrl && fromUrl.toLowerCase() !== address.toLowerCase()) lookup(fromUrl);
+  }, [fromUrl]); // eslint-disable-line react-hooks/exhaustive-deps
 
   const smartCount = signals?.filter((s) => s.type === "SMART_MONEY_IN").length ?? 0;
   const avgConf    = signals?.length ? Math.round(signals.reduce((a, s) => a + s.confidence, 0) / signals.length) : 0;
@@ -85,7 +98,7 @@ export default function WalletExplorer() {
       </div>
 
       {/* Search form */}
-      <form onSubmit={lookup} className="glass-card glass-card-accent rounded-2xl p-5 space-y-3 animate-fadeUp" style={{ animationFillMode:"both" }}>
+      <form onSubmit={(e) => { e.preventDefault(); lookup(input); }} className="glass-card glass-card-accent rounded-2xl p-5 space-y-3 animate-fadeUp" style={{ animationFillMode:"both" }}>
         <label htmlFor="wallet-input" className="section-label block">Wallet Address</label>
         <div className="flex gap-2">
           <input
@@ -94,7 +107,7 @@ export default function WalletExplorer() {
             onChange={(e) => setInput(e.target.value)}
             placeholder="0x…"
             spellCheck={false} autoComplete="off"
-            className="flex-1 rounded-xl px-4 py-3 text-sm font-mono text-slate-200 placeholder-slate-700 focus:outline-none transition-all"
+            className="flex-1 min-w-0 rounded-xl px-4 py-3 text-sm font-mono text-slate-200 placeholder-slate-700 focus:outline-none transition-all"
             style={{ background:"rgba(2,13,24,0.9)", border:"1px solid rgba(0,255,136,0.12)", boxShadow:"inset 0 2px 8px rgba(0,0,0,0.3)" }}
             onFocus={(e) => (e.target.style.borderColor = "rgba(0,255,136,0.35)")}
             onBlur={(e)  => (e.target.style.borderColor = "rgba(0,255,136,0.12)")}
@@ -120,7 +133,8 @@ export default function WalletExplorer() {
               {DEMO_WALLETS.map((w) => (
                 <button
                   key={w.address}
-                  onClick={() => { setInput(w.address); }}
+                  type="button"
+                  onClick={() => lookup(w.address)}
                   className="flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-mono cursor-pointer transition-all"
                   style={{ background:"rgba(0,255,136,0.04)", border:"1px solid rgba(0,255,136,0.1)", color:"#64748b" }}
                   onMouseEnter={e => { e.currentTarget.style.borderColor="rgba(0,255,136,0.2)"; e.currentTarget.style.color="#94a3b8"; }}
@@ -148,10 +162,10 @@ export default function WalletExplorer() {
               </div>
               <div className="flex-1 min-w-0">
                 <p className="section-label mb-2">Analyzed wallet</p>
-                <a href={explorerAddressUrl(input.trim())} target="_blank" rel="noopener noreferrer"
+                <a href={explorerAddressUrl(address)} target="_blank" rel="noopener noreferrer"
                   className="flex items-center gap-1.5 font-mono text-sm text-slate-300 hover:text-accent transition-colors cursor-pointer w-fit group mb-4"
                 >
-                  {shortAddress(input.trim())}
+                  {shortAddress(address)}
                   <ExternalLink size={11} className="opacity-40 group-hover:opacity-100" />
                 </a>
                 {signals.length > 0 && (
