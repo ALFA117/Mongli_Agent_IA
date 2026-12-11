@@ -125,6 +125,22 @@
   }
 }
 
+/* ─── Ambient signal network (components/SignalNetwork.jsx) ────────── */
+/* Fixed behind everything inside the isolated layout; never takes clicks.
+   Faded out under the sticky header and ticker so their text stays clean. */
+.signal-network {
+  position: fixed;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  z-index: -1;
+  pointer-events: none;
+  opacity: 0;
+  transition: opacity 1.2s ease;
+  -webkit-mask-image: linear-gradient(to bottom, transparent 0, transparent 88px, #000 260px);
+          mask-image: linear-gradient(to bottom, transparent 0, transparent 88px, #000 260px);
+}
+
 /* ─── Scrollbar ─────────────────────────────────────────────────────── */
 ::-webkit-scrollbar { width: 4px; height: 4px; }
 ::-webkit-scrollbar-track { background: transparent; }

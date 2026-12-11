@@ -1,9 +1,11 @@
 import Navbar from "./Navbar";
 import DemoBanner from "./DemoBanner";
+import SignalNetwork from "./SignalNetwork";
 
 export default function Layout({ children, agentActive = false, totalSignals = 0, latestSignal = null }) {
   return (
-    <div className="min-h-screen flex flex-col">
+    <div className="relative isolate min-h-screen flex flex-col">
+      <SignalNetwork />
       <Navbar agentActive={agentActive} totalSignals={totalSignals} latestSignal={latestSignal} />
       <DemoBanner />
       <main className="flex-1 max-w-7xl mx-auto w-full px-4 sm:px-6 lg:px-8 py-8">
