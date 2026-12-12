@@ -24,7 +24,7 @@
 
 <br/>
 
-<img src="docs/img/hero.jpg" alt="Mongli Agent IA dashboard on a laptop and a phone: latest sample signal, signal mix and sample signal list" width="100%" />
+<img src="docs/img/hero.jpg" alt="Mongli Agent IA dashboard on a laptop and a phone: sample-signal stats, signal breakdown and sample signal list" width="100%" />
 
 **[▶ Open the dashboard](https://mongli-agent-ia.vercel.app)** · **[How it works](#-how-it-works)** · **[Run it](#-run-it-locally)** · **[AI pipeline](docs/ai-pipeline.md)**
 
@@ -58,8 +58,8 @@ Signal #24 · SMART_MONEY_IN · 93 %
 <td width="50%"><img src="docs/img/wallet.jpg" alt="Wallet explorer: a sample wallet with SmartMoney score 80, 5 signals, 88 percent average confidence and its signal history" /><p align="center"><sub><b>Wallet explorer:</b> SmartMoney score ring and full history; supports <code>?address=</code> deep links.</sub></p></td>
 </tr>
 <tr>
-<td width="50%"><img src="docs/img/analytics.jpg" alt="Analytics: key figures, signal activity per day, breakdown by type, confidence bands and most-flagged wallets" /><p align="center"><sub><b>Analytics:</b> activity, type mix, confidence bands and most-flagged wallets (24h / 7d / 30d).</sub></p></td>
-<td width="50%"><img src="docs/img/tres.jpg" alt="Three phones: live feed, signal details and analytics" /><p align="center"><sub><b>Mobile:</b> bottom tab bar for Feed, Wallets and Analytics.</sub></p></td>
+<td width="50%"><img src="docs/img/analytics.jpg" alt="Analytics: key figures, signal type mix, confidence bands, hourly signal activity, breakdown by type and most-flagged wallets" /><p align="center"><sub><b>Analytics:</b> activity, type mix, confidence bands and most-flagged wallets (24h / 7d / 30d).</sub></p></td>
+<td width="50%"><img src="docs/img/tres.jpg" alt="Three phones: live feed, signal details and analytics" /><p align="center"><sub><b>Mobile:</b> the same views on a phone; the menu button switches between Live Feed, Wallet Explorer and Analytics.</sub></p></td>
 </tr>
 </table>
 
