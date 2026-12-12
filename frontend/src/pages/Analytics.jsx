@@ -205,7 +205,7 @@ export default function Analytics() {
                 </linearGradient>
               </defs>
               <CartesianGrid strokeDasharray="3 3" stroke="rgba(0,255,136,0.04)" vertical={false} />
-              <XAxis dataKey="time" {...axis} />
+              <XAxis dataKey="time" {...axis} interval="equidistantPreserveStart" />
               <YAxis {...axis} />
               <Tooltip {...tooltip} />
               <Area
