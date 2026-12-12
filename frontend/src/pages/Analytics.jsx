@@ -81,14 +81,14 @@ export default function Analytics() {
     else              buckets[0].count++;
   });
 
-  const hourMap = {};
+  // Signals per hour of day (local time) over the selected period, 00:00 → 23:00.
+  const lineData = Array.from({ length: 24 }, (_, h) => ({
+    time: new Date(2000, 0, 1, h).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" }),
+    count: 0,
+  }));
   signals.forEach(({ timestamp }) => {
-    if (!timestamp) return;
-    const d = new Date(timestamp * 1000); d.setMinutes(0, 0, 0);
-    const k = d.toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" });
-    hourMap[k] = (hourMap[k] || 0) + 1;
+    if (timestamp) lineData[new Date(timestamp * 1000).getHours()].count++;
   });
-  const lineData = Object.entries(hourMap).slice(-14).map(([time, count]) => ({ time, count }));
 
   const smartPct = signals.length
     ? Math.round(((typeMap.SMART_MONEY_IN || 0) / signals.length) * 100) : 0;
@@ -194,8 +194,8 @@ export default function Analytics() {
           </ResponsiveContainer>
         </ChartCard>
 
-        {/* Area — signals over time */}
-        <ChartCard title="Signal activity (hourly)">
+        {/* Area — signals by hour of day */}
+        <ChartCard title="Signal activity (hour of day)">
           <ResponsiveContainer width="100%" height={230}>
             <AreaChart data={lineData}>
               <defs>
