@@ -58,7 +58,7 @@ Signal #24 · SMART_MONEY_IN · 93 %
 <td width="50%"><img src="docs/img/wallet.jpg" alt="Wallet explorer: a sample wallet with SmartMoney score 80, 5 signals, 88 percent average confidence and its signal history" /><p align="center"><sub><b>Wallet explorer:</b> SmartMoney score ring and full history; supports <code>?address=</code> deep links.</sub></p></td>
 </tr>
 <tr>
-<td width="50%"><img src="docs/img/analytics.jpg" alt="Analytics: key figures, signal type mix, confidence bands, hourly signal activity, breakdown by type and most-flagged wallets" /><p align="center"><sub><b>Analytics:</b> activity, type mix, confidence bands and most-flagged wallets (24h / 7d / 30d).</sub></p></td>
+<td width="50%"><img src="docs/img/analytics.jpg" alt="Analytics: key figures, signal type mix, confidence bands, signal activity by hour of day, breakdown by type and most-flagged wallets" /><p align="center"><sub><b>Analytics:</b> activity, type mix, confidence bands and most-flagged wallets (24h / 7d / 30d).</sub></p></td>
 <td width="50%"><img src="docs/img/tres.jpg" alt="Three phones: live feed, signal details and analytics" /><p align="center"><sub><b>Mobile:</b> the same views on a phone; the menu button switches between Live Feed, Wallet Explorer and Analytics.</sub></p></td>
 </tr>
 </table>
